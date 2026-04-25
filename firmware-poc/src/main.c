@@ -33,6 +33,8 @@ static uint32_t g_uptime_ms = 0u;
 static uint32_t g_lora_sequence = 0u;
 static uint32_t g_sd_sequence = 0u;
 
+static bool poc_log_sd_event(const char *event, uint32_t sequence, const char *message);
+
 #if POC_ENABLE_BME680
 static int8_t poc_bme_i2c_read(void *context,
                                uint8_t dev_addr,
@@ -214,20 +216,23 @@ static void poc_init_lora(void)
 static void poc_send_lora_packet(void)
 {
     char payload[96];
+    uint32_t tx_sequence = g_lora_sequence;
 
     if (!g_lora_ready) {
         return;
     }
 
     (void)snprintf(payload, sizeof(payload), "POC,%lu,%lu",
-        (unsigned long)g_lora_sequence,
+        (unsigned long)tx_sequence,
         (unsigned long)(g_uptime_ms / 1000u));
 
     if (hab_sx1276_send(&g_lora, (const uint8_t *)payload, strlen(payload), POC_LORA_TX_TIMEOUT_MS)) {
         poc_uart_printf("LoRa TX done: %s", payload);
+        (void)poc_log_sd_event("tx", tx_sequence, payload);
         g_lora_sequence++;
     } else {
         poc_uart_write_line("LoRa TX failed");
+        (void)poc_log_sd_event("tx_failed", tx_sequence, "lora_tx_failed");
     }
 }
 
@@ -241,27 +246,37 @@ static void poc_init_sd(void)
     g_sd_ready = true;
     poc_uart_printf("microSD mount OK, log file %s", POC_SD_LOG_PATH);
 
-    (void)hab_sd_fatfs_append_line(&g_sd, "seq,uptime_s,message");
+    (void)hab_sd_fatfs_append_line(&g_sd, "event,seq,uptime_s,message");
     (void)hab_sd_fatfs_flush(&g_sd);
 }
 
-static void poc_log_sd_line(void)
+static bool poc_log_sd_event(const char *event, uint32_t sequence, const char *message)
 {
-    char line[96];
+    char line[160];
 
     if (!g_sd_ready) {
-        return;
+        return false;
     }
 
-    (void)snprintf(line, sizeof(line), "%lu,%lu,launchpad_poc_ok",
-        (unsigned long)g_sd_sequence,
-        (unsigned long)(g_uptime_ms / 1000u));
+    (void)snprintf(line, sizeof(line), "%s,%lu,%lu,\"%s\"",
+        (event != NULL) ? event : "event",
+        (unsigned long)sequence,
+        (unsigned long)(g_uptime_ms / 1000u),
+        (message != NULL) ? message : "");
 
     if (hab_sd_fatfs_append_line(&g_sd, line) && hab_sd_fatfs_flush(&g_sd)) {
         poc_uart_printf("microSD wrote: %s", line);
+        return true;
+    }
+
+    poc_uart_write_line("microSD write failed");
+    return false;
+}
+
+static void poc_log_sd_heartbeat(void)
+{
+    if (poc_log_sd_event("heartbeat", g_sd_sequence, "launchpad_poc_ok")) {
         g_sd_sequence++;
-    } else {
-        poc_uart_write_line("microSD write failed");
     }
 }
 
@@ -314,7 +329,7 @@ int main(void)
 #endif
 
 #if POC_ENABLE_SD
-        poc_log_sd_line();
+        poc_log_sd_heartbeat();
 #endif
 
 #if POC_ENABLE_LORA

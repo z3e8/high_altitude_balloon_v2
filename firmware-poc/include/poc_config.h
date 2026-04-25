@@ -17,13 +17,14 @@
 #define POC_TEST_MODE_MICROSD      1U
 #define POC_TEST_MODE_LORA_I2C     2U
 #define POC_TEST_MODE_BME680       3U
-#define POC_TEST_MODE_ALL          4U
+#define POC_TEST_MODE_LORA_SD_I2C  4U
+#define POC_TEST_MODE_ALL          5U
 
 /*
  * Active default mode for current bench bring-up:
- * LoRa + I2C scan enabled, microSD and BME680 disabled.
+ * I2C scan, LoRa breakout, and microSD breakout enabled without BME680.
  */
-#define POC_TEST_MODE              POC_TEST_MODE_LORA_I2C
+#define POC_TEST_MODE              POC_TEST_MODE_LORA_SD_I2C
 
 #if (POC_TEST_MODE == POC_TEST_MODE_MICROSD)
 #define POC_ENABLE_I2C_SCAN        0
@@ -43,6 +44,12 @@
 #define POC_ENABLE_LORA            0
 #define POC_ENABLE_SD              0
 #define POC_TEST_MODE_NAME         "BME680"
+#elif (POC_TEST_MODE == POC_TEST_MODE_LORA_SD_I2C)
+#define POC_ENABLE_I2C_SCAN        1
+#define POC_ENABLE_BME680          0
+#define POC_ENABLE_LORA            1
+#define POC_ENABLE_SD              1
+#define POC_TEST_MODE_NAME         "LORA_SD_I2C"
 #elif (POC_TEST_MODE == POC_TEST_MODE_ALL)
 #define POC_ENABLE_I2C_SCAN        1
 #define POC_ENABLE_BME680          1
