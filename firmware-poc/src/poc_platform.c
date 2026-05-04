@@ -209,6 +209,51 @@ uint8_t poc_spi_transfer_byte(uint8_t value)
     return DL_SPI_receiveDataBlocking8(SPI_SHARED_INST);
 }
 
+bool poc_spi_internal_loopback_test(uint8_t *failing_tx_out, uint8_t *failing_rx_out)
+{
+    static const uint8_t patterns[6] = {0xA5u, 0x5Au, 0xFFu, 0x00u, 0x12u, 0x42u};
+    size_t i;
+    bool ok = true;
+
+    /* Keep both shared-bus devices deselected so the loopback bytes that still
+     * get clocked out on the physical SCLK/MOSI pins are ignored externally. */
+    poc_lora_set_cs(false);
+    poc_sd_set_cs(false);
+
+    /* The MSPM0 SPI CTL1 LBM bit must be set while the peripheral is disabled,
+     * otherwise enableLoopbackMode silently no-ops and the test reads the real
+     * MISO line (which floats to 0xFF when no slave drives it). The TI loopback
+     * example sets LBM *before* the first DL_SPI_enable() for this reason. */
+    DL_SPI_disable(SPI_SHARED_INST);
+    DL_SPI_enableLoopbackMode(SPI_SHARED_INST);
+    DL_SPI_enable(SPI_SHARED_INST);
+
+    /* Drain any stale bytes from the RX FIFO that may have come in earlier. */
+    while (!DL_SPI_isRXFIFOEmpty(SPI_SHARED_INST)) {
+        (void)DL_SPI_receiveData8(SPI_SHARED_INST);
+    }
+
+    for (i = 0u; i < (sizeof(patterns) / sizeof(patterns[0])); ++i) {
+        uint8_t got = poc_spi_transfer_byte(patterns[i]);
+        if (got != patterns[i]) {
+            if (failing_tx_out != NULL) {
+                *failing_tx_out = patterns[i];
+            }
+            if (failing_rx_out != NULL) {
+                *failing_rx_out = got;
+            }
+            ok = false;
+            break;
+        }
+    }
+
+    DL_SPI_disable(SPI_SHARED_INST);
+    DL_SPI_disableLoopbackMode(SPI_SHARED_INST);
+    DL_SPI_enable(SPI_SHARED_INST);
+
+    return ok;
+}
+
 void poc_lora_set_cs(bool active)
 {
     if (active) {
@@ -225,6 +270,18 @@ void poc_lora_set_reset(bool asserted)
     } else {
         DL_GPIO_setPins(GPIO_LORA_PORT, GPIO_LORA_RST_PIN);
     }
+}
+
+void poc_lora_hardware_reset(void)
+{
+    /* SX1276 manual reset: drive RESET low for >=100us then release for >=5ms
+     * before the first SPI access. We over-spec both windows so a slow
+     * RC-charged radio module is safely past its POR before we read 0x42. */
+    poc_lora_set_cs(false);
+    poc_lora_set_reset(true);
+    poc_delay_ms(10u);
+    poc_lora_set_reset(false);
+    poc_delay_ms(20u);
 }
 
 bool poc_lora_read_dio0(void)

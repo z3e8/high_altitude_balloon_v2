@@ -10,6 +10,7 @@
 #define SX1276_REG_LNA 0x0CU
 #define SX1276_REG_FIFO_ADDR_PTR 0x0DU
 #define SX1276_REG_FIFO_TX_BASE_ADDR 0x0EU
+#define SX1276_REG_FIFO_RX_BASE_ADDR 0x0FU
 #define SX1276_REG_IRQ_FLAGS 0x12U
 #define SX1276_REG_MODEM_CONFIG1 0x1DU
 #define SX1276_REG_MODEM_CONFIG2 0x1EU
@@ -17,10 +18,15 @@
 #define SX1276_REG_PREAMBLE_LSB 0x21U
 #define SX1276_REG_PAYLOAD_LENGTH 0x22U
 #define SX1276_REG_MODEM_CONFIG3 0x26U
+#define SX1276_REG_DETECT_OPTIMIZE 0x31U
+#define SX1276_REG_DETECTION_THRESHOLD 0x37U
+#define SX1276_REG_SYNC_WORD 0x39U
+#define SX1276_REG_INVERT_IQ 0x33U
 #define SX1276_REG_DIO_MAPPING1 0x40U
 #define SX1276_REG_VERSION 0x42U
 #define SX1276_REG_PA_DAC 0x4DU
 
+#define SX1276_VERSION_EXPECTED 0x12U
 #define SX1276_LONG_RANGE_MODE 0x80U
 #define SX1276_MODE_SLEEP 0x00U
 #define SX1276_MODE_STDBY 0x01U
@@ -133,6 +139,7 @@ static bool hab_sx1276_apply_config(hab_sx1276_t *radio)
     }
 
     if (!hab_sx1276_write_reg(radio, SX1276_REG_FIFO_TX_BASE_ADDR, 0x00U) ||
+        !hab_sx1276_write_reg(radio, SX1276_REG_FIFO_RX_BASE_ADDR, 0x00U) ||
         !hab_sx1276_write_reg(radio, SX1276_REG_LNA, 0x23U) ||
         !hab_sx1276_write_reg(radio, SX1276_REG_OCP, 0x2BU) ||
         !hab_sx1276_write_reg(radio, SX1276_REG_MODEM_CONFIG1, modem_config1) ||
@@ -140,6 +147,10 @@ static bool hab_sx1276_apply_config(hab_sx1276_t *radio)
         !hab_sx1276_write_reg(radio, SX1276_REG_MODEM_CONFIG3, 0x04U) ||
         !hab_sx1276_write_reg(radio, SX1276_REG_PREAMBLE_MSB, (uint8_t)(radio->config.preamble_symbols >> 8)) ||
         !hab_sx1276_write_reg(radio, SX1276_REG_PREAMBLE_LSB, (uint8_t)radio->config.preamble_symbols) ||
+        !hab_sx1276_write_reg(radio, SX1276_REG_DETECT_OPTIMIZE, 0xC3U) ||
+        !hab_sx1276_write_reg(radio, SX1276_REG_DETECTION_THRESHOLD, 0x0AU) ||
+        !hab_sx1276_write_reg(radio, SX1276_REG_SYNC_WORD, 0x12U) ||
+        !hab_sx1276_write_reg(radio, SX1276_REG_INVERT_IQ, 0x27U) ||
         !hab_sx1276_write_reg(radio, SX1276_REG_DIO_MAPPING1, 0x40U)) {
         return false;
     }
@@ -171,12 +182,12 @@ bool hab_sx1276_init(hab_sx1276_t *radio, const hab_sx1276_hal_t *hal, const hab
 
     if (radio->hal.set_reset != NULL && radio->hal.delay_ms != NULL) {
         radio->hal.set_reset(radio->hal.context, true);
-        radio->hal.delay_ms(radio->hal.context, 1u);
-        radio->hal.set_reset(radio->hal.context, false);
         radio->hal.delay_ms(radio->hal.context, 10u);
+        radio->hal.set_reset(radio->hal.context, false);
+        radio->hal.delay_ms(radio->hal.context, 100u);
     }
 
-    if (!hab_sx1276_read_reg(radio, SX1276_REG_VERSION, &version) || version == 0x00U || version == 0xFFU) {
+    if (!hab_sx1276_read_reg(radio, SX1276_REG_VERSION, &version) || version != SX1276_VERSION_EXPECTED) {
         return false;
     }
 

@@ -96,6 +96,79 @@ static void poc_lora_delay_ms(void *context, uint32_t delay_ms)
     poc_delay_ms(delay_ms);
 }
 
+static void poc_print_lora_register(const char *name, uint8_t reg_addr)
+{
+    uint8_t value = 0u;
+
+    if (poc_lora_read_register(reg_addr, &value)) {
+        poc_uart_printf("LoRa reg %s(0x%02X)=0x%02X", name, reg_addr, value);
+    } else {
+        poc_uart_printf("LoRa reg %s(0x%02X) read failed", name, reg_addr);
+    }
+}
+
+static bool poc_lora_register_matches(const char *name, uint8_t reg_addr, uint8_t expected)
+{
+    uint8_t value = 0u;
+
+    if (!poc_lora_read_register(reg_addr, &value)) {
+        poc_uart_printf("LoRa verify %s(0x%02X) read failed", name, reg_addr);
+        return false;
+    }
+
+    if (value != expected) {
+        poc_uart_printf("LoRa verify %s(0x%02X) expected 0x%02X got 0x%02X",
+            name, reg_addr, expected, value);
+        return false;
+    }
+
+    return true;
+}
+
+static void poc_print_lora_debug_registers(void)
+{
+    poc_uart_printf("LoRa config target: freq=%lu Hz bw_enum=%u sf=%u cr=4/%u preamble=%u sync=0x12 invertIQ=0x27",
+        (unsigned long)POC_LORA_FREQUENCY_HZ,
+        (unsigned int)POC_LORA_BANDWIDTH_ENUM,
+        (unsigned int)POC_LORA_SPREADING_FACTOR,
+        (unsigned int)(POC_LORA_CODING_RATE + 4u),
+        (unsigned int)POC_LORA_PREAMBLE_SYMBOLS);
+
+    poc_print_lora_register("FRF_MSB", 0x06u);
+    poc_print_lora_register("FRF_MID", 0x07u);
+    poc_print_lora_register("FRF_LSB", 0x08u);
+    poc_print_lora_register("PA_CONFIG", 0x09u);
+    poc_print_lora_register("MODEM_CONFIG1", 0x1Du);
+    poc_print_lora_register("MODEM_CONFIG2", 0x1Eu);
+    poc_print_lora_register("MODEM_CONFIG3", 0x26u);
+    poc_print_lora_register("DETECT_OPT", 0x31u);
+    poc_print_lora_register("INVERT_IQ", 0x33u);
+    poc_print_lora_register("DETECT_THRESH", 0x37u);
+    poc_print_lora_register("SYNC_WORD", 0x39u);
+    poc_print_lora_register("PA_DAC", 0x4Du);
+}
+
+static bool poc_verify_lora_debug_registers(void)
+{
+    bool ok = true;
+
+    ok = poc_lora_register_matches("FRF_MSB", 0x06u, 0xE4u) && ok;
+    ok = poc_lora_register_matches("FRF_MID", 0x07u, 0xC0u) && ok;
+    ok = poc_lora_register_matches("FRF_LSB", 0x08u, 0x00u) && ok;
+    ok = poc_lora_register_matches("PA_CONFIG", 0x09u, 0x8Fu) && ok;
+    ok = poc_lora_register_matches("MODEM_CONFIG1", 0x1Du, 0x72u) && ok;
+    ok = poc_lora_register_matches("MODEM_CONFIG2", 0x1Eu, 0x74u) && ok;
+    ok = poc_lora_register_matches("MODEM_CONFIG3", 0x26u, 0x04u) && ok;
+    ok = poc_lora_register_matches("DETECT_OPT", 0x31u, 0xC3u) && ok;
+    ok = poc_lora_register_matches("INVERT_IQ", 0x33u, 0x27u) && ok;
+    ok = poc_lora_register_matches("DETECT_THRESH", 0x37u, 0x0Au) && ok;
+    ok = poc_lora_register_matches("SYNC_WORD", 0x39u, 0x12u) && ok;
+    ok = poc_lora_register_matches("PA_DAC", 0x4Du, 0x84u) && ok;
+
+    return ok;
+}
+
+
 static void poc_run_i2c_scan(void)
 {
     uint8_t address = 0u;
@@ -176,18 +249,101 @@ static void poc_sample_bme680(void)
 }
 #endif
 
+static void poc_print_lora_wiring_hint(void)
+{
+    poc_uart_write_line("LoRa wiring (LP-MSPM0G3507 -> SX1276 / RFM95W breakout):");
+    poc_uart_write_line("  J1_7  PB9  SCLK -> LoRa SCK");
+    poc_uart_write_line("  J2_15 PB8  PICO -> LoRa MOSI");
+    poc_uart_write_line("  J2_14 PB7  POCI -> LoRa MISO");
+    poc_uart_write_line("  J2_13 PB6       -> LoRa CS / NSS");
+    poc_uart_write_line("  J2_12 PB0       -> LoRa RST");
+    poc_uart_write_line("  J2_17 PB15      -> LoRa DIO0");
+    poc_uart_write_line("  J1_1  3V3       -> LoRa VCC / 3V3");
+    poc_uart_write_line("  J2_20 GND       -> LoRa GND");
+}
+
+static void poc_dump_lora_register_panel(void)
+{
+    /* SX1276 power-on / post-reset defaults from the Semtech datasheet, useful
+     * to spot whether MISO is floating high (all 0xFF) or stuck low (all 0x00)
+     * versus the chip actually responding. */
+    static const struct {
+        const char *name;
+        uint8_t reg;
+    } regs[] = {
+        {"OP_MODE",   0x01u},  /* expect ~0x01 (FSK STDBY) or 0x09 (LoRa SLEEP) */
+        {"PA_CONFIG", 0x09u},  /* expect ~0x4F at POR */
+        {"LNA",       0x0Cu},  /* expect ~0x20 at POR */
+        {"VERSION",   0x42u},  /* expect 0x12 */
+    };
+    size_t i;
+    uint8_t value = 0u;
+    uint8_t mask_or = 0x00u;
+    uint8_t mask_and = 0xFFu;
+
+    for (i = 0u; i < (sizeof(regs) / sizeof(regs[0])); ++i) {
+        if (poc_lora_read_register(regs[i].reg, &value)) {
+            poc_uart_printf("LoRa SPI dump %s(0x%02X)=0x%02X",
+                regs[i].name, regs[i].reg, value);
+            mask_or |= value;
+            mask_and &= value;
+        } else {
+            poc_uart_printf("LoRa SPI dump %s(0x%02X) read failed",
+                regs[i].name, regs[i].reg);
+        }
+    }
+
+    if (mask_and == 0xFFu) {
+        poc_uart_write_line("All-0xFF reads => MISO is floating high.");
+        poc_uart_write_line("Most common cause: LoRa MISO not wired to PB7 (J2_14).");
+        poc_uart_write_line("Also check: SCK (PB9/J1_7), CS (PB6/J2_13), 3V3, GND.");
+    } else if (mask_or == 0x00u) {
+        poc_uart_write_line("All-0x00 reads => MISO is stuck low.");
+        poc_uart_write_line("Most common cause: RST (PB0/J2_12) held low, or MISO short to GND.");
+        poc_uart_write_line("Also: confirm the breakout has 3V3 and is not in shutdown.");
+    } else {
+        poc_uart_write_line("SPI is moving real bytes but the device is not an SX1276 (expected VERSION 0x12).");
+    }
+}
+
 static void poc_init_lora(void)
 {
     hab_sx1276_hal_t hal = {0};
     hab_sx1276_config_t config = {0};
     uint8_t version = 0u;
+    uint8_t version_after = 0u;
+    uint8_t lb_tx = 0u;
+    uint8_t lb_rx = 0u;
+
+    /* Step 1: prove the MSPM0 SPI peripheral itself is healthy with internal
+     * loopback. If this fails the radio's wiring is irrelevant. */
+    if (!poc_spi_internal_loopback_test(&lb_tx, &lb_rx)) {
+        poc_uart_printf("SPI internal loopback FAILED (sent 0x%02X got 0x%02X)",
+            lb_tx, lb_rx);
+        poc_uart_write_line("MSPM0 SPI peripheral is not transferring bytes; LoRa init aborted.");
+        poc_uart_write_line("Check SYSCFG_DL_SPI_SHARED_init: clock source, divider, enable.");
+        return;
+    }
+    poc_uart_write_line("SPI internal loopback OK (MSPM0 SPI peripheral is healthy)");
+
+    /* Step 2: pulse the radio's RESET pin BEFORE the first SPI read so we are
+     * not racing the breakout's POR or whatever state it was left in. */
+    poc_lora_hardware_reset();
 
     if (!poc_lora_read_register(0x42u, &version)) {
         poc_uart_write_line("LoRa version register read failed");
         return;
     }
 
-    poc_uart_printf("LoRa version register = 0x%02X", version);
+    poc_uart_printf("LoRa version register = 0x%02X (expect 0x12 for SX1276/RFM95W)", version);
+
+    if (version != 0x12u) {
+        poc_uart_write_line("Step 1 (SPI peripheral) passed but step 2 (talk to SX1276) failed.");
+        poc_uart_write_line("That means the bytes never make it between MSPM0 and the radio.");
+        poc_dump_lora_register_panel();
+        poc_print_lora_wiring_hint();
+        return;
+    }
 
     hal.context = NULL;
     hal.spi_transfer = poc_lora_spi_transfer;
@@ -209,26 +365,57 @@ static void poc_init_lora(void)
         return;
     }
 
-    g_lora_ready = true;
     poc_uart_write_line("LoRa init OK");
+    if (poc_lora_read_register(0x42u, &version_after)) {
+        poc_uart_printf("LoRa version after init = 0x%02X", version_after);
+    }
+    poc_print_lora_debug_registers();
+
+    if (!poc_verify_lora_debug_registers()) {
+        poc_uart_write_line("LoRa verify failed: SPI readback is wrong; TX disabled");
+        poc_uart_write_line("Check/remove microSD breakout, MISO contention, LoRa wiring, CS, power, and GND");
+        return;
+    }
+
+    g_lora_ready = true;
+    poc_uart_write_line("LoRa verify OK");
 }
 
 static void poc_send_lora_packet(void)
 {
-    char payload[96];
+    char text[96];
+    uint8_t air[4 + 96];
+    size_t text_len;
     uint32_t tx_sequence = g_lora_sequence;
 
     if (!g_lora_ready) {
         return;
     }
 
-    (void)snprintf(payload, sizeof(payload), "POC,%lu,%lu",
+    (void)snprintf(text, sizeof(text), "POC,%lu,%lu",
         (unsigned long)tx_sequence,
         (unsigned long)(g_uptime_ms / 1000u));
 
-    if (hab_sx1276_send(&g_lora, (const uint8_t *)payload, strlen(payload), POC_LORA_TX_TIMEOUT_MS)) {
-        poc_uart_printf("LoRa TX done: %s", payload);
-        (void)poc_log_sd_event("tx", tx_sequence, payload);
+    text_len = strlen(text);
+    if ((text_len + 4u) > sizeof(air)) {
+        return;
+    }
+
+    /*
+     * RadioHead RH_RF95 treats the first 4 air bytes as To, From, Id, Flags and
+     * only surfaces packets to recv() when To is broadcast (0xFF) or this node.
+     * Raw ASCII "POC,..." fails that check, so the Feather sees nothing on Serial.
+     */
+    air[0] = 0xFFu;
+    air[1] = 0xFFu;
+    air[2] = 0x00u;
+    air[3] = 0x00u;
+    (void)memcpy(air + 4, text, text_len);
+
+    if (hab_sx1276_send(&g_lora, air, 4u + text_len, POC_LORA_TX_TIMEOUT_MS)) {
+        poc_uart_printf("LoRa TX done (%u B air incl. RH hdr): %s",
+            (unsigned int)(4u + (uint32_t)text_len), text);
+        (void)poc_log_sd_event("tx", tx_sequence, text);
         g_lora_sequence++;
     } else {
         poc_uart_write_line("LoRa TX failed");

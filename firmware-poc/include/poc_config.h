@@ -22,9 +22,11 @@
 
 /*
  * Active default mode for current bench bring-up:
- * I2C scan, LoRa breakout, and microSD breakout enabled without BME680.
+ * I2C scan and LoRa only. Keep the microSD breakout physically disconnected
+ * until LoRa register readback verifies cleanly; many SD modules can corrupt
+ * shared SPI MISO while debugging.
  */
-#define POC_TEST_MODE              POC_TEST_MODE_LORA_SD_I2C
+#define POC_TEST_MODE              POC_TEST_MODE_LORA_I2C
 
 #if (POC_TEST_MODE == POC_TEST_MODE_MICROSD)
 #define POC_ENABLE_I2C_SCAN        0
@@ -62,7 +64,8 @@
 
 #define POC_LORA_FREQUENCY_HZ      915000000UL
 #define POC_LORA_BANDWIDTH_ENUM    7U
-#define POC_LORA_SPREADING_FACTOR  9U
+/* SF7 pairs more easily with RadioHead / bench setups than SF9; raise after link works. */
+#define POC_LORA_SPREADING_FACTOR  7U
 #define POC_LORA_CODING_RATE       1U
 #define POC_LORA_PREAMBLE_SYMBOLS  8U
 #define POC_LORA_TX_POWER_DBM      17
