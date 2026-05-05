@@ -56,11 +56,13 @@ static uint32_t g_last_reported_fault_flags = 0u;
 #define HAB_GPS_SOFT_UART_BIT_US (1000000U / HAB_GPS_SOFT_UART_BAUD)
 #define HAB_GPS_SOFT_UART_START_SAMPLE_US (HAB_GPS_SOFT_UART_BIT_US + (HAB_GPS_SOFT_UART_BIT_US / 2U))
 
+// write one debug uart byte
 static void hab_debug_uart_write_char(char ch)
 {
     DL_UART_Main_transmitDataBlocking(UART_DEBUG_INST, (uint8_t)ch);
 }
 
+// write null-terminated debug uart string
 static void hab_debug_uart_write_string(const char *text)
 {
     size_t index = 0u;
@@ -75,12 +77,14 @@ static void hab_debug_uart_write_string(const char *text)
     }
 }
 
+// write one debug uart line
 static void hab_debug_uart_write_line(const char *text)
 {
     hab_debug_uart_write_string(text);
     hab_debug_uart_write_string("\r\n");
 }
 
+// busy-wait delay for soft uart timing
 static void hab_soft_uart_delay_us(uint32_t delay_us)
 {
     if (delay_us == 0u) {
@@ -90,6 +94,7 @@ static void hab_soft_uart_delay_us(uint32_t delay_us)
     delay_cycles((CPUCLK_FREQ / 1000000u) * delay_us);
 }
 
+// sample one gps byte from software uart pin
 static bool hab_soft_uart_read_gps_byte(char *byte_out)
 {
     uint8_t bit = 0u;
@@ -116,6 +121,7 @@ static bool hab_soft_uart_read_gps_byte(char *byte_out)
     return true;
 }
 
+// capture gps line text for debug printing
 static void hab_capture_gps_debug_byte(char gps_byte)
 {
     if (g_gps_line_ready) {
@@ -155,6 +161,7 @@ static void hab_capture_gps_debug_byte(char gps_byte)
     }
 }
 
+// print captured gps line outside irq context
 static void hab_flush_debug_gps_line(void)
 {
     char line_copy[sizeof(g_gps_line_buffer)];
@@ -183,6 +190,7 @@ static void hab_flush_debug_gps_line(void)
     hab_debug_uart_write_string("\r\n");
 }
 
+// print one runtime status snapshot
 static void hab_debug_uart_write_status(void)
 {
     char line[192];
@@ -209,6 +217,7 @@ static void hab_debug_uart_write_status(void)
     hab_debug_uart_write_line(line);
 }
 
+// print state and fault transitions
 static void hab_debug_uart_report_runtime_changes(void)
 {
     char line[128];
@@ -239,6 +248,7 @@ static void hab_debug_uart_report_runtime_changes(void)
     }
 }
 
+// initialize platform and run app loop
 int main(void)
 {
     SYSCFG_DL_init();
@@ -284,6 +294,7 @@ int main(void)
     }
 }
 
+// handle gpio irq for software uart rx edge
 void GROUP1_IRQHandler(void)
 {
     switch (DL_GPIO_getPendingInterrupt(GPIO_AUX_GPS_RX_SOFT_PORT)) {
@@ -302,6 +313,7 @@ void GROUP1_IRQHandler(void)
     }
 }
 
+// handle scheduler timer tick irq
 void TIMER_SCHED_INST_IRQHandler(void)
 {
     switch (DL_TimerG_getPendingInterrupt(TIMER_SCHED_INST)) {

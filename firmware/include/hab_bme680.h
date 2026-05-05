@@ -7,6 +7,7 @@
 #include "hab_types.h"
 #include "bme68x.h"
 
+// board-level i2c hooks for bme680 driver
 typedef struct {
     void *context;
     int8_t (*read)(void *context, uint8_t dev_addr, uint8_t reg_addr, uint8_t *data, uint16_t length);
@@ -15,6 +16,7 @@ typedef struct {
     uint8_t i2c_address;
 } hab_bme680_bus_t;
 
+// bme680 driver state and configuration
 typedef struct {
     hab_bme680_bus_t bus;
     struct bme68x_dev dev;
@@ -24,7 +26,9 @@ typedef struct {
     bool initialized;
 } hab_bme680_t;
 
+// initialize bme680 with forced-mode config
 bool hab_bme680_init(hab_bme680_t *sensor, const hab_bme680_bus_t *bus);
+// capture one environment sample
 bool hab_bme680_sample(hab_bme680_t *sensor, hab_env_data_t *env);
 
 #endif

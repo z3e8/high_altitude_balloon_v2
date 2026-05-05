@@ -35,6 +35,7 @@
 #define SX1276_IRQ_TX_DONE 0x08U
 #define SX1276_PA_BOOST 0x80U
 
+// run one spi transfer with chip-select framing
 static bool hab_sx1276_transfer(hab_sx1276_t *radio, const uint8_t *tx_data, uint8_t *rx_data, size_t length)
 {
     if (radio == NULL || radio->hal.spi_transfer == NULL || radio->hal.set_cs == NULL) {
@@ -51,6 +52,7 @@ static bool hab_sx1276_transfer(hab_sx1276_t *radio, const uint8_t *tx_data, uin
     return true;
 }
 
+// write one radio register
 static bool hab_sx1276_write_reg(hab_sx1276_t *radio, uint8_t reg, uint8_t value)
 {
     uint8_t tx_data[2];
@@ -60,6 +62,7 @@ static bool hab_sx1276_write_reg(hab_sx1276_t *radio, uint8_t reg, uint8_t value
     return hab_sx1276_transfer(radio, tx_data, NULL, sizeof(tx_data));
 }
 
+// read one radio register
 static bool hab_sx1276_read_reg(hab_sx1276_t *radio, uint8_t reg, uint8_t *value)
 {
     uint8_t tx_data[2] = {0};
@@ -75,6 +78,7 @@ static bool hab_sx1276_read_reg(hab_sx1276_t *radio, uint8_t reg, uint8_t *value
     return true;
 }
 
+// write multiple bytes starting at one register
 static bool hab_sx1276_write_burst(hab_sx1276_t *radio, uint8_t reg, const uint8_t *data, size_t length)
 {
     size_t index = 0u;
@@ -101,6 +105,7 @@ static bool hab_sx1276_write_burst(hab_sx1276_t *radio, uint8_t reg, const uint8
     return true;
 }
 
+// program rf carrier frequency registers
 static bool hab_sx1276_set_frequency(hab_sx1276_t *radio, uint32_t frequency_hz)
 {
     uint64_t frf = ((uint64_t)frequency_hz << 19) / 32000000ULL;
@@ -110,11 +115,13 @@ static bool hab_sx1276_set_frequency(hab_sx1276_t *radio, uint32_t frequency_hz)
            hab_sx1276_write_reg(radio, SX1276_REG_FRF_LSB, (uint8_t)frf);
 }
 
+// set lora operating mode
 static bool hab_sx1276_set_op_mode(hab_sx1276_t *radio, uint8_t mode)
 {
     return hab_sx1276_write_reg(radio, SX1276_REG_OP_MODE, SX1276_LONG_RANGE_MODE | mode);
 }
 
+// apply modem and power configuration registers
 static bool hab_sx1276_apply_config(hab_sx1276_t *radio)
 {
     uint8_t modem_config1 = (uint8_t)((radio->config.bandwidth << 4) | (radio->config.coding_rate << 1));
@@ -168,6 +175,7 @@ static bool hab_sx1276_apply_config(hab_sx1276_t *radio)
            hab_sx1276_write_reg(radio, SX1276_REG_IRQ_FLAGS, 0xFFU);
 }
 
+// reset detect and configure sx1276
 bool hab_sx1276_init(hab_sx1276_t *radio, const hab_sx1276_hal_t *hal, const hab_sx1276_config_t *config)
 {
     uint8_t version = 0u;
@@ -199,6 +207,7 @@ bool hab_sx1276_init(hab_sx1276_t *radio, const hab_sx1276_hal_t *hal, const hab
     return true;
 }
 
+// transmit one payload and wait for tx done
 bool hab_sx1276_send(hab_sx1276_t *radio, const uint8_t *payload, size_t length, uint32_t timeout_ms)
 {
     uint32_t elapsed_ms = 0u;
@@ -246,6 +255,7 @@ bool hab_sx1276_send(hab_sx1276_t *radio, const uint8_t *payload, size_t length,
            hab_sx1276_set_op_mode(radio, SX1276_MODE_STDBY);
 }
 
+// place radio in low-power sleep mode
 bool hab_sx1276_sleep(hab_sx1276_t *radio)
 {
     if (radio == NULL || !radio->initialized) {

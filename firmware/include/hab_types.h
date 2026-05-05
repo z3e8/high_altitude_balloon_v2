@@ -4,6 +4,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+// ai assisted 
+// app state machine stages
 typedef enum {
     HAB_STATE_BOOT = 0,
     HAB_STATE_SELF_TEST,
@@ -14,6 +16,7 @@ typedef enum {
     HAB_STATE_FAULT
 } hab_state_t;
 
+// event flags raised from flight logic
 enum {
     HAB_EVENT_NONE = 0u,
     HAB_EVENT_ASCENT_CONFIRMED = 1u << 0,
@@ -21,6 +24,7 @@ enum {
     HAB_EVENT_DESCENT_CONFIRMED = 1u << 2
 };
 
+// fault flags raised by platform and app
 enum {
     HAB_FAULT_NONE = 0u,
     HAB_FAULT_SELF_TEST = 1u << 0,
@@ -30,6 +34,7 @@ enum {
     HAB_FAULT_LORA_TX = 1u << 4
 };
 
+// parsed gps fields used by telemetry
 typedef struct {
     bool valid_fix;
     bool valid_time;
@@ -40,6 +45,7 @@ typedef struct {
     float altitude_m;
 } hab_gps_data_t;
 
+// sampled environment values from sensor
 typedef struct {
     bool valid;
     float temperature_c;
@@ -49,6 +55,7 @@ typedef struct {
     float filtered_altitude_m;
 } hab_env_data_t;
 
+// full runtime snapshot for logging and radio
 typedef struct {
     hab_state_t state;
     uint32_t event_flags;

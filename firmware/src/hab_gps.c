@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+// verify nmea checksum when checksum field exists
 static bool hab_nmea_checksum_valid(const char *sentence)
 {
     const char *start = sentence;
@@ -25,6 +26,7 @@ static bool hab_nmea_checksum_valid(const char *sentence)
     return (unsigned char)strtoul(asterisk + 1, NULL, 16) == checksum;
 }
 
+// convert nmea ddmm.mmmm field to decimal degrees
 static double hab_parse_lat_lon(const char *field, char hemisphere)
 {
     char *end_ptr = NULL;
@@ -47,6 +49,7 @@ static double hab_parse_lat_lon(const char *field, char hemisphere)
     return raw;
 }
 
+// copy utc text into gps runtime buffer
 static void hab_copy_time_string(hab_gps_data_t *gps, const char *field)
 {
     size_t i = 0;
@@ -64,6 +67,7 @@ static void hab_copy_time_string(hab_gps_data_t *gps, const char *field)
     gps->valid_time = true;
 }
 
+// parse gga sentence fields into gps data
 static bool hab_parse_gga(char *body, hab_gps_data_t *gps)
 {
     char *fields[16] = {0};
@@ -88,6 +92,7 @@ static bool hab_parse_gga(char *body, hab_gps_data_t *gps)
     return true;
 }
 
+// parse rmc sentence fields into gps data
 static bool hab_parse_rmc(char *body, hab_gps_data_t *gps)
 {
     char *fields[16] = {0};
@@ -110,12 +115,14 @@ static bool hab_parse_rmc(char *body, hab_gps_data_t *gps)
     return true;
 }
 
+// reset parser line buffer state
 void hab_gps_parser_init(hab_gps_parser_t *parser)
 {
     parser->length = 0u;
     parser->line[0] = '\0';
 }
 
+// consume one gps byte and parse complete lines
 bool hab_gps_parser_consume(hab_gps_parser_t *parser, char byte, hab_gps_data_t *gps_data)
 {
     char scratch[HAB_GPS_LINE_BUFFER_LEN];

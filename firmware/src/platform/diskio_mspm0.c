@@ -24,6 +24,7 @@
 static volatile DSTATUS g_disk_status = STA_NOINIT;
 static BYTE g_card_type = 0u;
 
+// short delay helper for software spi timing
 static void hab_sd_delay_us(uint32_t delay_us)
 {
     if (delay_us == 0u) {
@@ -33,6 +34,7 @@ static void hab_sd_delay_us(uint32_t delay_us)
     delay_cycles((CPUCLK_FREQ / 1000000u) * delay_us);
 }
 
+// control sd card chip-select line
 static void hab_sd_select(bool active)
 {
     if (active) {
@@ -42,6 +44,7 @@ static void hab_sd_select(bool active)
     }
 }
 
+// millisecond delay helper for sd timing
 static void hab_sd_delay_ms(uint32_t delay_ms)
 {
     while (delay_ms-- > 0u) {
@@ -49,6 +52,7 @@ static void hab_sd_delay_ms(uint32_t delay_ms)
     }
 }
 
+// transfer one byte over software spi
 static BYTE hab_sd_xchg_spi(BYTE value)
 {
     BYTE rx = 0u;
@@ -75,6 +79,7 @@ static BYTE hab_sd_xchg_spi(BYTE value)
     return rx;
 }
 
+// receive multiple bytes over spi
 static void hab_sd_rcvr_spi_multi(BYTE *buffer, UINT count)
 {
     while (count-- > 0u) {
@@ -82,6 +87,7 @@ static void hab_sd_rcvr_spi_multi(BYTE *buffer, UINT count)
     }
 }
 
+// transmit multiple bytes over spi
 static void hab_sd_xmit_spi_multi(const BYTE *buffer, UINT count)
 {
     while (count-- > 0u) {
@@ -89,6 +95,7 @@ static void hab_sd_xmit_spi_multi(const BYTE *buffer, UINT count)
     }
 }
 
+// wait until sd card returns ready token
 static int hab_sd_wait_ready(UINT wait_ms)
 {
     BYTE response = 0u;
@@ -105,12 +112,14 @@ static int hab_sd_wait_ready(UINT wait_ms)
     return 0;
 }
 
+// release card select and add clock byte
 static void hab_sd_deselect(void)
 {
     hab_sd_select(false);
     (void)hab_sd_xchg_spi(0xFFu);
 }
 
+// assert card select and confirm ready
 static int hab_sd_select_card(void)
 {
     hab_sd_select(true);
@@ -123,6 +132,7 @@ static int hab_sd_select_card(void)
     return 0;
 }
 
+// receive one full data block token+payload
 static int hab_sd_rcvr_datablock(BYTE *buffer, UINT bytes_to_read)
 {
     BYTE token = 0u;
@@ -143,6 +153,7 @@ static int hab_sd_rcvr_datablock(BYTE *buffer, UINT bytes_to_read)
     return 1;
 }
 
+// send one full data block to card
 static int hab_sd_xmit_datablock(const BYTE *buffer, BYTE token)
 {
     BYTE response = 0u;
@@ -165,6 +176,7 @@ static int hab_sd_xmit_datablock(const BYTE *buffer, BYTE token)
     return (response & 0x1Fu) == 0x05u;
 }
 
+// send one sd command and read r1 response
 static BYTE hab_sd_send_cmd(BYTE cmd, DWORD arg)
 {
     BYTE command_packet[6];
@@ -210,6 +222,7 @@ static BYTE hab_sd_send_cmd(BYTE cmd, DWORD arg)
     return response;
 }
 
+// provide initial clocks before first command
 static void hab_sd_power_on(void)
 {
     UINT i = 0u;
@@ -220,6 +233,7 @@ static void hab_sd_power_on(void)
     }
 }
 
+// initialize disk layer and detect card type
 DSTATUS disk_initialize(BYTE pdrv)
 {
     BYTE ocr[4] = {0};
@@ -278,6 +292,7 @@ DSTATUS disk_initialize(BYTE pdrv)
     return g_disk_status;
 }
 
+// report current disk status flags
 DSTATUS disk_status(BYTE pdrv)
 {
     if (pdrv != 0u) {
@@ -287,6 +302,7 @@ DSTATUS disk_status(BYTE pdrv)
     return g_disk_status;
 }
 
+// read one or more sectors
 DRESULT disk_read(BYTE pdrv, BYTE *buff, LBA_t sector, UINT count)
 {
     if (pdrv != 0u || count == 0u) {
@@ -315,6 +331,7 @@ DRESULT disk_read(BYTE pdrv, BYTE *buff, LBA_t sector, UINT count)
     return RES_OK;
 }
 
+// write one or more sectors
 DRESULT disk_write(BYTE pdrv, const BYTE *buff, LBA_t sector, UINT count)
 {
     if (pdrv != 0u || count == 0u) {
@@ -347,6 +364,7 @@ DRESULT disk_write(BYTE pdrv, const BYTE *buff, LBA_t sector, UINT count)
     return RES_OK;
 }
 
+// handle control commands from fatfs
 DRESULT disk_ioctl(BYTE pdrv, BYTE cmd, void *buff)
 {
     BYTE csd[16] = {0};
@@ -399,6 +417,7 @@ DRESULT disk_ioctl(BYTE pdrv, BYTE cmd, void *buff)
     }
 }
 
+// return fixed fat timestamp when rtc is absent
 DWORD get_fattime(void)
 {
     return ((DWORD)(2026 - 1980) << 25) | ((DWORD)3 << 21) | ((DWORD)26 << 16);

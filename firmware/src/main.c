@@ -7,6 +7,7 @@
 #include "hab_math.h"
 #include "hab_platform.h"
 
+// feed deterministic demo nmea data into app
 static void hab_feed_demo_gps(hab_app_t *app, unsigned int tick)
 {
     char body[96];
@@ -42,6 +43,7 @@ static void hab_feed_demo_gps(hab_app_t *app, unsigned int tick)
     }
 }
 
+// run host simulation main loop
 int main(void)
 {
     hab_platform_t platform;

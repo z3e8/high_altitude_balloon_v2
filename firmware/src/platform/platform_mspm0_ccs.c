@@ -21,42 +21,50 @@ typedef struct {
 
 static void hab_mspm0_delay_us(void *context, uint32_t delay_us);
 
+// drive open-drain line low
 static void hab_gpio_open_drain_low(GPIO_Regs *port, uint32_t pin)
 {
     DL_GPIO_clearPins(port, pin);
     DL_GPIO_enableOutput(port, pin);
 }
 
+// release open-drain line high
 static void hab_gpio_open_drain_release(GPIO_Regs *port, uint32_t pin)
 {
     DL_GPIO_disableOutput(port, pin);
 }
 
+// release software i2c sda
 static void hab_soft_i2c_release_sda(void)
 {
     hab_gpio_open_drain_release(GPIO_AUX_BME680_SDA_PORT, GPIO_AUX_BME680_SDA_PIN);
 }
 
+// pull software i2c sda low
 static void hab_soft_i2c_pull_sda_low(void)
 {
     hab_gpio_open_drain_low(GPIO_AUX_BME680_SDA_PORT, GPIO_AUX_BME680_SDA_PIN);
 }
 
+// release software i2c scl
 static void hab_soft_i2c_release_scl(void)
 {
     hab_gpio_open_drain_release(GPIO_AUX_BME680_SCL_PORT, GPIO_AUX_BME680_SCL_PIN);
 }
 
+// pull software i2c scl low
 static void hab_soft_i2c_pull_scl_low(void)
 {
     hab_gpio_open_drain_low(GPIO_AUX_BME680_SCL_PORT, GPIO_AUX_BME680_SCL_PIN);
 }
 
+// read current software i2c sda level
 static bool hab_soft_i2c_read_sda(void)
 {
     return DL_GPIO_readPins(GPIO_AUX_BME680_SDA_PORT, GPIO_AUX_BME680_SDA_PIN) != 0u;
 }
 
+// generate software i2c start condition
 static void hab_soft_i2c_start(void *context)
 {
     hab_soft_i2c_release_sda();
@@ -67,6 +75,7 @@ static void hab_soft_i2c_start(void *context)
     hab_soft_i2c_pull_scl_low();
 }
 
+// generate software i2c stop condition
 static void hab_soft_i2c_stop(void *context)
 {
     hab_soft_i2c_pull_sda_low();
@@ -77,6 +86,7 @@ static void hab_soft_i2c_stop(void *context)
     hab_mspm0_delay_us(context, HAB_SOFT_I2C_DELAY_US);
 }
 
+// send one software i2c byte and read ack
 static bool hab_soft_i2c_write_byte(void *context, uint8_t value)
 {
     uint8_t bit = 0u;
@@ -104,6 +114,7 @@ static bool hab_soft_i2c_write_byte(void *context, uint8_t value)
     return bit == 0u;
 }
 
+// read one software i2c byte and send ack/nack
 static uint8_t hab_soft_i2c_read_byte(void *context, bool ack)
 {
     uint8_t bit = 0u;
@@ -135,6 +146,7 @@ static uint8_t hab_soft_i2c_read_byte(void *context, bool ack)
     return value;
 }
 
+// write register bytes over software i2c
 static int8_t hab_mspm0_i2c_write(void *context, uint8_t dev_addr, uint8_t reg_addr, const uint8_t *data, uint16_t length)
 {
     uint16_t index = 0u;
@@ -161,6 +173,7 @@ static int8_t hab_mspm0_i2c_write(void *context, uint8_t dev_addr, uint8_t reg_a
     return 0;
 }
 
+// read register bytes over software i2c
 static int8_t hab_mspm0_i2c_read(void *context, uint8_t dev_addr, uint8_t reg_addr, uint8_t *data, uint16_t length)
 {
     uint16_t index = 0u;
@@ -183,6 +196,7 @@ static int8_t hab_mspm0_i2c_read(void *context, uint8_t dev_addr, uint8_t reg_ad
     return 0;
 }
 
+// busy-wait delay helper in microseconds
 static void hab_mspm0_delay_us(void *context, uint32_t delay_us)
 {
     (void)context;
@@ -194,6 +208,7 @@ static void hab_mspm0_delay_us(void *context, uint32_t delay_us)
     delay_cycles((CPUCLK_FREQ / 1000000u) * delay_us);
 }
 
+// bit-bang spi transfer for shared radio bus
 static bool hab_mspm0_spi_transfer(void *context, const uint8_t *tx_data, uint8_t *rx_data, size_t length)
 {
     size_t index = 0u;
@@ -233,6 +248,7 @@ static bool hab_mspm0_spi_transfer(void *context, const uint8_t *tx_data, uint8_
     return true;
 }
 
+// control lora chip-select line
 static void hab_mspm0_lora_cs(void *context, bool active)
 {
     (void)context;
@@ -244,6 +260,7 @@ static void hab_mspm0_lora_cs(void *context, bool active)
     }
 }
 
+// control lora reset line
 static void hab_mspm0_lora_reset(void *context, bool asserted)
 {
     (void)context;
@@ -255,12 +272,14 @@ static void hab_mspm0_lora_reset(void *context, bool asserted)
     }
 }
 
+// read lora dio interrupt line
 static bool hab_mspm0_lora_irq(void *context)
 {
     (void)context;
     return DL_GPIO_readPins(GPIO_LORA_PORT, GPIO_LORA_LORA_IRQ_PIN) != 0u;
 }
 
+// millisecond delay built from microsecond delay
 static void hab_mspm0_delay_ms(void *context, uint32_t delay_ms)
 {
     while (delay_ms-- > 0u) {
@@ -268,6 +287,7 @@ static void hab_mspm0_delay_ms(void *context, uint32_t delay_ms)
     }
 }
 
+// validate sensors radio and storage at boot
 static bool hab_mspm0_self_test(void *context, uint32_t *fault_flags)
 {
     hab_mspm0_ccs_context_t *ctx = (hab_mspm0_ccs_context_t *)context;
@@ -325,24 +345,28 @@ static bool hab_mspm0_self_test(void *context, uint32_t *fault_flags)
     return true;
 }
 
+// sample environment from bme680
 static bool hab_mspm0_read_environment(void *context, hab_env_data_t *env)
 {
     hab_mspm0_ccs_context_t *ctx = (hab_mspm0_ccs_context_t *)context;
     return hab_bme680_sample(&ctx->bme680, env);
 }
 
+// append one csv line to sd log
 static bool hab_mspm0_log_csv_line(void *context, const char *line)
 {
     hab_mspm0_ccs_context_t *ctx = (hab_mspm0_ccs_context_t *)context;
     return hab_sd_fatfs_append_line(&ctx->storage, line);
 }
 
+// flush sd log file
 static bool hab_mspm0_flush_log(void *context)
 {
     hab_mspm0_ccs_context_t *ctx = (hab_mspm0_ccs_context_t *)context;
     return hab_sd_fatfs_flush(&ctx->storage);
 }
 
+// send one lora payload through sx1276
 static bool hab_mspm0_send_lora(void *context, const char *payload)
 {
     hab_mspm0_ccs_context_t *ctx = (hab_mspm0_ccs_context_t *)context;
@@ -356,11 +380,13 @@ static bool hab_mspm0_send_lora(void *context, const char *payload)
     return hab_sx1276_send(&ctx->radio, bytes, length, HAB_LORA_TX_TIMEOUT_MS);
 }
 
+// placeholder sleep hook for scheduler integration
 static void hab_mspm0_enter_sleep(void *context)
 {
     (void)context;
 }
 
+// initialize mspm0 platform callback table
 bool hab_platform_init_mspm0_ccs(hab_platform_t *platform)
 {
     static hab_mspm0_ccs_context_t context;

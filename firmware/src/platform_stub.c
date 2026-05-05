@@ -14,6 +14,7 @@ typedef struct {
     float reference_pressure_pa;
 } hab_stub_context_t;
 
+// simulated self-test always passes
 static bool hab_stub_self_test(void *context, uint32_t *fault_flags)
 {
     (void)context;
@@ -21,6 +22,7 @@ static bool hab_stub_self_test(void *context, uint32_t *fault_flags)
     return true;
 }
 
+// simple ascent then descent altitude curve
 static float hab_stub_altitude_profile_m(unsigned int tick_count)
 {
     if (tick_count < 120u) {
@@ -30,6 +32,7 @@ static float hab_stub_altitude_profile_m(unsigned int tick_count)
     return 2400.0f - (15.0f * (float)(tick_count - 120u));
 }
 
+// generate synthetic environment values
 static bool hab_stub_read_environment(void *context, hab_env_data_t *env)
 {
     hab_stub_context_t *stub = (hab_stub_context_t *)context;
@@ -44,6 +47,7 @@ static bool hab_stub_read_environment(void *context, hab_env_data_t *env)
     return true;
 }
 
+// write csv line to local host file
 static bool hab_stub_log_csv_line(void *context, const char *line)
 {
     hab_stub_context_t *stub = (hab_stub_context_t *)context;
@@ -60,6 +64,7 @@ static bool hab_stub_log_csv_line(void *context, const char *line)
     return fprintf(stub->log_file, "%s\n", line) > 0;
 }
 
+// flush host log file to disk
 static bool hab_stub_flush_log(void *context)
 {
     hab_stub_context_t *stub = (hab_stub_context_t *)context;
@@ -71,17 +76,20 @@ static bool hab_stub_flush_log(void *context)
     return fflush(stub->log_file) == 0;
 }
 
+// print lora payload to stdout in simulation
 static bool hab_stub_send_lora(void *context, const char *payload)
 {
     (void)context;
     return fprintf(stdout, "%s\n", payload) > 0;
 }
 
+// no-op sleep hook for host simulation
 static void hab_stub_enter_sleep(void *context)
 {
     (void)context;
 }
 
+// wire stub callbacks into platform interface
 void hab_platform_init_stub(hab_platform_t *platform)
 {
     static hab_stub_context_t stub_context;

@@ -5,6 +5,7 @@
 
 #include "hab_platform.h"
 
+// initialize launchpad platform callbacks
 bool hab_platform_init_mspm0_ccs(hab_platform_t *platform);
 
 #endif

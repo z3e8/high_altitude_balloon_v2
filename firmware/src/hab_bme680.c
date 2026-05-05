@@ -2,6 +2,7 @@
 
 #include <string.h>
 
+// bridge bme680 register read to board i2c callback
 static BME68X_INTF_RET_TYPE hab_bme680_bus_read(uint8_t reg_addr, uint8_t *reg_data, uint32_t length, void *intf_ptr)
 {
     hab_bme680_bus_t *bus = (hab_bme680_bus_t *)intf_ptr;
@@ -13,6 +14,7 @@ static BME68X_INTF_RET_TYPE hab_bme680_bus_read(uint8_t reg_addr, uint8_t *reg_d
     return bus->read(bus->context, bus->i2c_address, reg_addr, reg_data, (uint16_t)length);
 }
 
+// bridge bme680 register write to board i2c callback
 static BME68X_INTF_RET_TYPE hab_bme680_bus_write(uint8_t reg_addr, const uint8_t *reg_data, uint32_t length, void *intf_ptr)
 {
     hab_bme680_bus_t *bus = (hab_bme680_bus_t *)intf_ptr;
@@ -24,6 +26,7 @@ static BME68X_INTF_RET_TYPE hab_bme680_bus_write(uint8_t reg_addr, const uint8_t
     return bus->write(bus->context, bus->i2c_address, reg_addr, reg_data, (uint16_t)length);
 }
 
+// bridge bme680 delay hook to board delay callback
 static void hab_bme680_bus_delay(uint32_t period, void *intf_ptr)
 {
     hab_bme680_bus_t *bus = (hab_bme680_bus_t *)intf_ptr;
@@ -33,6 +36,7 @@ static void hab_bme680_bus_delay(uint32_t period, void *intf_ptr)
     }
 }
 
+// initialize sensor driver and measurement profile
 bool hab_bme680_init(hab_bme680_t *sensor, const hab_bme680_bus_t *bus)
 {
     int8_t result = BME68X_OK;
@@ -81,6 +85,7 @@ bool hab_bme680_init(hab_bme680_t *sensor, const hab_bme680_bus_t *bus)
     return true;
 }
 
+// run one forced measurement and copy results
 bool hab_bme680_sample(hab_bme680_t *sensor, hab_env_data_t *env)
 {
     struct bme68x_data sample = {0};

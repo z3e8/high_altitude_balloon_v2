@@ -2,6 +2,7 @@
 
 #include <string.h>
 
+// mount filesystem and open log file
 bool hab_sd_fatfs_init(hab_sd_fatfs_t *storage, const char *mount_path, const char *log_path)
 {
     FRESULT result = FR_OK;
@@ -28,6 +29,8 @@ bool hab_sd_fatfs_init(hab_sd_fatfs_t *storage, const char *mount_path, const ch
     return true;
 }
 
+// ai assisted 
+// append one csv line and newline
 bool hab_sd_fatfs_append_line(hab_sd_fatfs_t *storage, const char *line)
 {
     FRESULT result = FR_OK;
@@ -48,6 +51,7 @@ bool hab_sd_fatfs_append_line(hab_sd_fatfs_t *storage, const char *line)
     return result == FR_OK && bytes_written == 2u;
 }
 
+// force pending writes to storage media
 bool hab_sd_fatfs_flush(hab_sd_fatfs_t *storage)
 {
     if (storage == NULL || !storage->file_open) {

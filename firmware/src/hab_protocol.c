@@ -2,6 +2,7 @@
 
 #include <stdio.h>
 
+// convert state enum to readable text
 const char *hab_state_name(hab_state_t state)
 {
     switch (state) {
@@ -24,11 +25,14 @@ const char *hab_state_name(hab_state_t state)
     }
 }
 
+// return csv header used for sd log file
 const char *hab_sd_csv_header(void)
 {
     return "log_seq,boot_s,utc_time,gps_fix,sats,lat_deg,lon_deg,gps_alt_m,pressure_pa,pressure_alt_m,filtered_alt_m,temp_c,humidity_pct,state,event_flags,fault_flags";
 }
 
+// ai assisted 
+// format compact lora telemetry csv line
 int hab_format_lora_csv(const hab_runtime_t *runtime, char *buffer, size_t buffer_size)
 {
     return snprintf(
@@ -49,6 +53,7 @@ int hab_format_lora_csv(const hab_runtime_t *runtime, char *buffer, size_t buffe
         (unsigned long)runtime->event_flags);
 }
 
+// format full sd telemetry csv line
 int hab_format_sd_csv(const hab_runtime_t *runtime, char *buffer, size_t buffer_size)
 {
     return snprintf(

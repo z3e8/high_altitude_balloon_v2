@@ -5,6 +5,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+// ai assisted 
+// board-level control hooks for sx1276
 typedef struct {
     void *context;
     bool (*spi_transfer)(void *context, const uint8_t *tx_data, uint8_t *rx_data, size_t length);
@@ -14,6 +16,7 @@ typedef struct {
     void (*delay_ms)(void *context, uint32_t delay_ms);
 } hab_sx1276_hal_t;
 
+// modem and rf settings for sx1276
 typedef struct {
     uint32_t frequency_hz;
     uint8_t bandwidth;
@@ -24,14 +27,18 @@ typedef struct {
     bool crc_enabled;
 } hab_sx1276_config_t;
 
+// sx1276 runtime handle
 typedef struct {
     hab_sx1276_hal_t hal;
     hab_sx1276_config_t config;
     bool initialized;
 } hab_sx1276_t;
 
+// reset verify and configure radio
 bool hab_sx1276_init(hab_sx1276_t *radio, const hab_sx1276_hal_t *hal, const hab_sx1276_config_t *config);
+// send one lora payload
 bool hab_sx1276_send(hab_sx1276_t *radio, const uint8_t *payload, size_t length, uint32_t timeout_ms);
+// enter low-power radio mode
 bool hab_sx1276_sleep(hab_sx1276_t *radio);
 
 #endif

@@ -6,6 +6,8 @@
 #include "hab_math.h"
 #include "hab_protocol.h"
 
+// ai assisted 
+// set new state and reset state timers
 static void hab_set_state(hab_app_t *app, hab_state_t new_state)
 {
     if (app->runtime.state != new_state) {
@@ -15,6 +17,7 @@ static void hab_set_state(hab_app_t *app, hab_state_t new_state)
     }
 }
 
+// set fault bits and optionally enter fault state
 static void hab_raise_fault(hab_app_t *app, uint32_t fault_flag, bool enter_fault_state)
 {
     app->runtime.fault_flags |= fault_flag;
@@ -24,6 +27,7 @@ static void hab_raise_fault(hab_app_t *app, uint32_t fault_flag, bool enter_faul
     }
 }
 
+// read and filter current environment data
 static void hab_update_environment(hab_app_t *app, const hab_platform_t *platform)
 {
     hab_env_data_t env = {0};
@@ -66,6 +70,7 @@ static void hab_update_environment(hab_app_t *app, const hab_platform_t *platfor
     }
 }
 
+// set event once and enter event mode
 static bool hab_set_event_flag(hab_app_t *app, uint32_t flag)
 {
     if ((app->runtime.event_flags & flag) != 0u) {
@@ -78,6 +83,7 @@ static bool hab_set_event_flag(hab_app_t *app, uint32_t flag)
     return true;
 }
 
+// detect ascent high-altitude and descent events
 static void hab_update_events(hab_app_t *app)
 {
     float altitude = app->runtime.env.filtered_altitude_m;
@@ -106,6 +112,7 @@ static void hab_update_events(hab_app_t *app)
     }
 }
 
+// advance the flight state machine
 static void hab_update_state_machine(hab_app_t *app)
 {
     switch (app->runtime.state) {
@@ -148,6 +155,7 @@ static void hab_update_state_machine(hab_app_t *app)
     }
 }
 
+// choose telemetry rate from current state
 static uint32_t hab_telemetry_period_s(const hab_app_t *app)
 {
     if (app->runtime.state == HAB_STATE_EVENT_ACTIVE) {
@@ -157,6 +165,7 @@ static uint32_t hab_telemetry_period_s(const hab_app_t *app)
     return HAB_DEFAULT_TELEMETRY_PERIOD_S;
 }
 
+// append one csv log record to storage
 static void hab_emit_log(hab_app_t *app, const hab_platform_t *platform)
 {
     char line[HAB_SD_RECORD_MAX_LEN];
@@ -176,6 +185,7 @@ static void hab_emit_log(hab_app_t *app, const hab_platform_t *platform)
     app->log_records_since_flush++;
 }
 
+// format and send one lora telemetry packet
 static void hab_emit_telemetry(hab_app_t *app, const hab_platform_t *platform)
 {
     char packet[HAB_LORA_PACKET_MAX_LEN];
@@ -192,6 +202,7 @@ static void hab_emit_telemetry(hab_app_t *app, const hab_platform_t *platform)
     }
 }
 
+// flush log file when threshold or critical state reached
 static void hab_flush_if_needed(hab_app_t *app, const hab_platform_t *platform)
 {
     if (platform->flush_log == NULL) {
@@ -212,6 +223,7 @@ static void hab_flush_if_needed(hab_app_t *app, const hab_platform_t *platform)
     app->log_records_since_flush = 0u;
 }
 
+// clear app runtime and parser state
 void hab_app_init(hab_app_t *app)
 {
     memset(app, 0, sizeof(*app));
@@ -219,6 +231,7 @@ void hab_app_init(hab_app_t *app)
     hab_gps_parser_init(&app->gps_parser);
 }
 
+// run startup checks and enter first active state
 bool hab_app_bootstrap(hab_app_t *app, const hab_platform_t *platform)
 {
     uint32_t fault_flags = 0u;
@@ -239,11 +252,13 @@ bool hab_app_bootstrap(hab_app_t *app, const hab_platform_t *platform)
     return true;
 }
 
+// feed one gps byte into the parser
 void hab_app_on_gps_byte(hab_app_t *app, char byte)
 {
     (void)hab_gps_parser_consume(&app->gps_parser, byte, &app->runtime.gps);
 }
 
+// run one app tick for sensing logging and telemetry
 void hab_app_on_tick(hab_app_t *app, const hab_platform_t *platform)
 {
     app->runtime.boot_seconds++;
@@ -267,6 +282,7 @@ void hab_app_on_tick(hab_app_t *app, const hab_platform_t *platform)
     }
 }
 
+// expose readonly runtime snapshot
 const hab_runtime_t *hab_app_runtime(const hab_app_t *app)
 {
     return &app->runtime;
