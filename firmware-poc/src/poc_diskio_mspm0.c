@@ -23,11 +23,13 @@
 static volatile DSTATUS g_disk_status = STA_NOINIT;
 static BYTE g_card_type = 0u;
 
+// transfer one spi byte to sd card
 static BYTE poc_sd_xchg_spi(BYTE value)
 {
     return poc_spi_transfer_byte(value);
 }
 
+// receive multiple bytes from sd card
 static void poc_sd_rcvr_spi_multi(BYTE *buffer, UINT count)
 {
     while (count-- > 0u) {
@@ -35,6 +37,7 @@ static void poc_sd_rcvr_spi_multi(BYTE *buffer, UINT count)
     }
 }
 
+// transmit multiple bytes to sd card
 static void poc_sd_xmit_spi_multi(const BYTE *buffer, UINT count)
 {
     while (count-- > 0u) {
@@ -42,6 +45,7 @@ static void poc_sd_xmit_spi_multi(const BYTE *buffer, UINT count)
     }
 }
 
+// wait for ready response from card
 static int poc_sd_wait_ready(UINT wait_ms)
 {
     BYTE response = 0u;
@@ -57,12 +61,14 @@ static int poc_sd_wait_ready(UINT wait_ms)
     return 0;
 }
 
+// deselect card and add trailing clocks
 static void poc_sd_deselect(void)
 {
     poc_sd_set_cs(false);
     (void)poc_sd_xchg_spi(0xFFu);
 }
 
+// select card and ensure it is ready
 static int poc_sd_select_card(void)
 {
     poc_sd_set_cs(true);
@@ -75,6 +81,7 @@ static int poc_sd_select_card(void)
     return 0;
 }
 
+// receive one sd data block
 static int poc_sd_rcvr_datablock(BYTE *buffer, UINT bytes_to_read)
 {
     BYTE token = 0u;
@@ -95,6 +102,7 @@ static int poc_sd_rcvr_datablock(BYTE *buffer, UINT bytes_to_read)
     return 1;
 }
 
+// send one sd data block
 static int poc_sd_xmit_datablock(const BYTE *buffer, BYTE token)
 {
     BYTE response = 0u;
@@ -117,6 +125,8 @@ static int poc_sd_xmit_datablock(const BYTE *buffer, BYTE token)
     return (response & 0x1Fu) == 0x05u;
 }
 
+// ai assisted 
+// send one sd command packet
 static BYTE poc_sd_send_cmd(BYTE cmd, DWORD arg)
 {
     BYTE command_packet[6];
@@ -162,6 +172,7 @@ static BYTE poc_sd_send_cmd(BYTE cmd, DWORD arg)
     return response;
 }
 
+// provide startup clocks before init commands
 static void poc_sd_power_on(void)
 {
     UINT index = 0u;
@@ -172,6 +183,8 @@ static void poc_sd_power_on(void)
     }
 }
 
+// ai assisted 
+// initialize sd card state and geometry
 DSTATUS disk_initialize(BYTE pdrv)
 {
     BYTE ocr[4] = {0};
@@ -230,6 +243,7 @@ DSTATUS disk_initialize(BYTE pdrv)
     return g_disk_status;
 }
 
+// return logical drive status
 DSTATUS disk_status(BYTE pdrv)
 {
     if (pdrv != 0u) {
@@ -239,6 +253,7 @@ DSTATUS disk_status(BYTE pdrv)
     return g_disk_status;
 }
 
+// read sectors for fatfs
 DRESULT disk_read(BYTE pdrv, BYTE *buff, LBA_t sector, UINT count)
 {
     if (pdrv != 0u || count == 0u) {
@@ -267,6 +282,7 @@ DRESULT disk_read(BYTE pdrv, BYTE *buff, LBA_t sector, UINT count)
     return RES_OK;
 }
 
+// write sectors for fatfs
 DRESULT disk_write(BYTE pdrv, const BYTE *buff, LBA_t sector, UINT count)
 {
     if (pdrv != 0u || count == 0u) {
@@ -299,6 +315,7 @@ DRESULT disk_write(BYTE pdrv, const BYTE *buff, LBA_t sector, UINT count)
     return RES_OK;
 }
 
+// handle fatfs ioctl control requests
 DRESULT disk_ioctl(BYTE pdrv, BYTE cmd, void *buff)
 {
     BYTE csd[16] = {0};
@@ -351,6 +368,7 @@ DRESULT disk_ioctl(BYTE pdrv, BYTE cmd, void *buff)
     }
 }
 
+// return fixed build-time fat timestamp
 DWORD get_fattime(void)
 {
     return ((DWORD)(2026 - 1980) << 25) | ((DWORD)3 << 21) | ((DWORD)31 << 16);

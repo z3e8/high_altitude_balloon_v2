@@ -6,6 +6,7 @@
 #include "poc_config.h"
 #include "ti_msp_dl_config.h"
 
+// wait until i2c controller reports idle
 static bool poc_i2c_wait_idle(void)
 {
     uint32_t timeout = POC_I2C_TIMEOUT_CYCLES;
@@ -19,6 +20,7 @@ static bool poc_i2c_wait_idle(void)
     return false;
 }
 
+// wait until i2c transfer finishes or errors
 static bool poc_i2c_wait_complete(void)
 {
     uint32_t timeout = POC_I2C_TIMEOUT_CYCLES;
@@ -39,14 +41,16 @@ static bool poc_i2c_wait_complete(void)
     return false;
 }
 
+// initialize shared gpio lines for spi devices
 void poc_platform_init(void)
 {
-    /* Drive both CS pins inactive before the first SPI transaction. */
+    // set both chip-select lines inactive
     poc_lora_set_cs(false);
     poc_sd_set_cs(false);
     poc_lora_set_reset(false);
 }
 
+// busy-wait delay in microseconds
 void poc_delay_us(uint32_t delay_us)
 {
     if (delay_us == 0u) {
@@ -56,6 +60,7 @@ void poc_delay_us(uint32_t delay_us)
     delay_cycles((CPUCLK_FREQ / 1000000u) * delay_us);
 }
 
+// busy-wait delay in milliseconds
 void poc_delay_ms(uint32_t delay_ms)
 {
     while (delay_ms-- > 0u) {
@@ -63,11 +68,13 @@ void poc_delay_ms(uint32_t delay_ms)
     }
 }
 
+// write one byte to debug uart
 void poc_uart_write_char(char ch)
 {
     DL_UART_Main_transmitDataBlocking(UART_DEBUG_INST, (uint8_t)ch);
 }
 
+// write null-terminated string to uart
 void poc_uart_write_string(const char *text)
 {
     size_t index = 0u;
@@ -82,12 +89,14 @@ void poc_uart_write_string(const char *text)
     }
 }
 
+// write one line to uart with newline
 void poc_uart_write_line(const char *text)
 {
     poc_uart_write_string(text);
     poc_uart_write_string("\r\n");
 }
 
+// printf-style uart helper
 void poc_uart_printf(const char *format, ...)
 {
     char buffer[192];
@@ -100,6 +109,7 @@ void poc_uart_printf(const char *format, ...)
     poc_uart_write_line(buffer);
 }
 
+// probe i2c address with zero-length transfer
 bool poc_i2c_probe(uint8_t address)
 {
     if (!poc_i2c_wait_idle()) {
@@ -117,6 +127,7 @@ bool poc_i2c_probe(uint8_t address)
     return poc_i2c_wait_complete();
 }
 
+// write register and payload over i2c
 int8_t poc_i2c_write_registers(uint8_t dev_addr,
                                uint8_t reg_addr,
                                const uint8_t *data,
@@ -146,6 +157,7 @@ int8_t poc_i2c_write_registers(uint8_t dev_addr,
     return poc_i2c_wait_complete() ? 0 : -1;
 }
 
+// read register payload over i2c
 int8_t poc_i2c_read_registers(uint8_t dev_addr,
                               uint8_t reg_addr,
                               uint8_t *data,
@@ -185,6 +197,8 @@ int8_t poc_i2c_read_registers(uint8_t dev_addr,
     return poc_i2c_wait_complete() ? 0 : -1;
 }
 
+// ai assisted 
+// transfer bytes over shared spi peripheral
 bool poc_spi_transfer(const uint8_t *tx_data, uint8_t *rx_data, size_t length)
 {
     size_t index = 0u;
@@ -203,32 +217,30 @@ bool poc_spi_transfer(const uint8_t *tx_data, uint8_t *rx_data, size_t length)
     return true;
 }
 
+// transfer one byte over shared spi
 uint8_t poc_spi_transfer_byte(uint8_t value)
 {
     DL_SPI_transmitDataBlocking8(SPI_SHARED_INST, value);
     return DL_SPI_receiveDataBlocking8(SPI_SHARED_INST);
 }
 
+// verify internal spi loopback path
 bool poc_spi_internal_loopback_test(uint8_t *failing_tx_out, uint8_t *failing_rx_out)
 {
     static const uint8_t patterns[6] = {0xA5u, 0x5Au, 0xFFu, 0x00u, 0x12u, 0x42u};
     size_t i;
     bool ok = true;
 
-    /* Keep both shared-bus devices deselected so the loopback bytes that still
-     * get clocked out on the physical SCLK/MOSI pins are ignored externally. */
+    // keep slaves deselected during loopback
     poc_lora_set_cs(false);
     poc_sd_set_cs(false);
 
-    /* The MSPM0 SPI CTL1 LBM bit must be set while the peripheral is disabled,
-     * otherwise enableLoopbackMode silently no-ops and the test reads the real
-     * MISO line (which floats to 0xFF when no slave drives it). The TI loopback
-     * example sets LBM *before* the first DL_SPI_enable() for this reason. */
+    // enable loopback while spi is disabled
     DL_SPI_disable(SPI_SHARED_INST);
     DL_SPI_enableLoopbackMode(SPI_SHARED_INST);
     DL_SPI_enable(SPI_SHARED_INST);
 
-    /* Drain any stale bytes from the RX FIFO that may have come in earlier. */
+    // clear stale bytes from rx fifo
     while (!DL_SPI_isRXFIFOEmpty(SPI_SHARED_INST)) {
         (void)DL_SPI_receiveData8(SPI_SHARED_INST);
     }
@@ -254,6 +266,7 @@ bool poc_spi_internal_loopback_test(uint8_t *failing_tx_out, uint8_t *failing_rx
     return ok;
 }
 
+// control lora chip-select line
 void poc_lora_set_cs(bool active)
 {
     if (active) {
@@ -263,6 +276,7 @@ void poc_lora_set_cs(bool active)
     }
 }
 
+// control lora reset line
 void poc_lora_set_reset(bool asserted)
 {
     if (asserted) {
@@ -272,11 +286,10 @@ void poc_lora_set_reset(bool asserted)
     }
 }
 
+// apply hardware reset pulse to sx1276
 void poc_lora_hardware_reset(void)
 {
-    /* SX1276 manual reset: drive RESET low for >=100us then release for >=5ms
-     * before the first SPI access. We over-spec both windows so a slow
-     * RC-charged radio module is safely past its POR before we read 0x42. */
+    // hold reset low then release before first spi read
     poc_lora_set_cs(false);
     poc_lora_set_reset(true);
     poc_delay_ms(10u);
@@ -284,11 +297,13 @@ void poc_lora_hardware_reset(void)
     poc_delay_ms(20u);
 }
 
+// read lora dio0 interrupt line
 bool poc_lora_read_dio0(void)
 {
     return DL_GPIO_readPins(GPIO_LORA_PORT, GPIO_LORA_DIO0_PIN) != 0u;
 }
 
+// read one lora register over spi
 bool poc_lora_read_register(uint8_t reg_addr, uint8_t *value_out)
 {
     uint8_t tx_data[2] = {0};
@@ -309,6 +324,7 @@ bool poc_lora_read_register(uint8_t reg_addr, uint8_t *value_out)
     return true;
 }
 
+// control microsd chip-select line
 void poc_sd_set_cs(bool active)
 {
     if (active) {
